@@ -1,9 +1,10 @@
 from datetime import datetime
 from html import escape
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from secrets import token_urlsafe
 from string import Template
+from threading import Lock
 from urllib.parse import parse_qs
 import logging
 import webbrowser
@@ -53,17 +54,25 @@ def calculate(fields):
 
 # Форма одного оператора
 class Form(BaseHTTPRequestHandler):
-    fields = dict(employee="", machine="", price="", months="")
-    message = ""
+    names = ("employee", "machine", "price", "months")
+    lock = Lock()
+    last_result = None
 
     def do_GET(self):
-        if self.path != "/":
+        if self.path not in ("/", "/result"):
             self.send_error(404)
             return
-        lines = loadHistory()
-        message = self.message or ("История запросов загружена" if lines else "История пуста")
+        # После повторного открытия восстанавливаем только историю.
+        with self.lock:
+            lines = loadHistory()
+            if self.path == "/result" and Form.last_result:
+                fields, message = Form.last_result
+                Form.last_result = None
+            else:
+                fields = dict.fromkeys(self.names, "")
+                message = "История запросов загружена" if lines else "История пуста"
         page = PAGE.substitute(
-            **{key: escape(value) for key, value in self.fields.items()},
+            **{key: escape(value) for key, value in fields.items()},
             version=escape(VERSION), token=TOKEN, message=escape(message),
             status="error" if message == "Ввод не принят" else "result",
             history="".join(f"<li>{escape(line)}</li>" for line in lines)
@@ -84,22 +93,25 @@ class Form(BaseHTTPRequestHandler):
         if data.get("token") != [TOKEN]:
             self.send_error(403)
             return
-        for key in self.fields:
-            self.fields[key] = " ".join(data.get(key, [""])[0].splitlines()).strip()
-        if data.get("action") == ["clear"]:
-            HISTORY.write_text("", encoding="utf-8")
-            Form.message = "История пуста"
-            logging.info(f"{datetime.now():%H:%M}, {self.fields['employee']} - История очищена")
-        else:
-            Form.message = calculate(self.fields)
+        fields = {}
+        for key in self.names:
+            fields[key] = " ".join(data.get(key, [""])[0].splitlines()).strip()
+        with self.lock:
+            if data.get("action") == ["clear"]:
+                HISTORY.write_text("", encoding="utf-8")
+                message = "История пуста"
+                logging.info(f"{datetime.now():%H:%M}, {fields['employee']} - История очищена")
+            else:
+                message = calculate(fields)
+            Form.last_result = fields, message
         # Обновление страницы не повторяет расчет
         self.send_response(303)
-        self.send_header("Location", "/")
+        self.send_header("Location", "/result")
         self.end_headers()
 
 
 if __name__ == "__main__":
-    with HTTPServer(("127.0.0.1", 8026), Form) as server:
+    with ThreadingHTTPServer(("127.0.0.1", 8026), Form) as server:
         print("http://127.0.0.1:8026/   Для остановки нажмите Ctrl+C.")
         webbrowser.open("http://127.0.0.1:8026/")
         try:

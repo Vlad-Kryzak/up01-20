@@ -1,5 +1,6 @@
 import tkinter as tk
 import getpass
+from Контиев_20_передача import showTransfer
 import Контиев_20_расчет as calculation
 
 
@@ -94,6 +95,8 @@ buttons.pack(pady=10)
 
 tk.Button(buttons, text="Рассчитать", command=start).pack(side=tk.LEFT, padx=5)
 tk.Button(buttons, text="Очистить", command=clearHistory).pack(side=tk.LEFT, padx=5)
+
+tk.Button(buttons, text="Передать на телефон", command=lambda: showTransfer(window)).pack(side=tk.LEFT, padx=5)
 
 # Поле результата
 result = tk.Label(window, text="История пуста")

@@ -30,11 +30,30 @@ output{display:block;margin-top:14px;padding:10px;text-align:center;border-radiu
 .error{color:#a32b20;background:#ffebe7}
 ol{padding:0;list-style:none;margin:10px 0}
 li{padding:12px 14px;margin-bottom:8px;border-left:4px solid #08786e;overflow-wrap:anywhere;font-size:15px}
+nav{display:flex;gap:8px;align-items:center;margin-bottom:12px}
+a{color:#075e54;font-weight:bold;padding:10px}
+#receive{background:#193e57}
+.journal form,.journal nav,.home .back{display:none}
+dialog{width:min(94%,420px);border:0;border-radius:16px;color:#152f42;padding:16px}
+dialog::backdrop{background:#102634d9}
+video{display:block;width:100%;aspect-ratio:1;object-fit:cover;background:#132533;border-radius:10px}
+dialog h2{margin:0 0 14px}
+dialog output{background:#e1f4ef;margin:12px 0}
 </style>
+<script defer src="/jsQR.js"></script>
+<script defer src="/scanner.js"></script>
 </head>
 <body>
-<main>
+<main class="$screen">
 <header><div><h1>График</h1><small>Лизинг станков</small></div><code>$version</code></header>
+<nav><button id="receive" type="button">Принять с компьютера</button><a href="/journal">Журнал</a></nav>
+<a href="/" class="back">Вернуться к расчету</a>
+<dialog id="camera" aria-labelledby="cameraTitle">
+<h2 id="cameraTitle">Прием с компьютера</h2>
+<video muted playsinline></video>
+<output aria-live="polite"></output>
+<button type="button" id="cancel">Остановить прием</button>
+</dialog>
 <form method="post" action="/" autocomplete="off">
 <input type="hidden" name="token" value="$token">
 <label>Сотрудник<input name="employee" maxlength="80" value="$employee" placeholder="Необязательно"></label>
@@ -49,7 +68,7 @@ li{padding:12px 14px;margin-bottom:8px;border-left:4px solid #08786e;overflow-wr
 </div>
 <output class="$status">$message</output>
 </form>
-<h2>История запросов</h2>
+<h2>$heading</h2>
 <ol>$history</ol>
 </main>
 </body>
